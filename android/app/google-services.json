@@ -1,0 +1,62 @@
+{
+  "project_info": {
+    "project_number": "891958953240",
+    "project_id": "irq-cosmo",
+    "storage_bucket": "irq-cosmo.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:891958953240:android:ad7ff642ed9cd58fcb0a6d",
+        "android_client_info": {
+          "package_name": "com.iraqconmetics.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "891958953240-f3hec2pu5all9ljm91c7kf3lj4jmiku3.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.iraqconmetics.app",
+            "certificate_hash": "bd6bbdb68b403d9729d0a9655391885f7ce5ef81"
+          }
+        },
+        {
+          "client_id": "891958953240-u5g70a4c50k0sfbamf8qfc2ojh57dv9s.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.iraqconmetics.app",
+            "certificate_hash": "5f43b3b4b6c8b987cf25b421f60847c0c1072376"
+          }
+        },
+        {
+          "client_id": "891958953240-o3q6n5asmbvbdjk7mgu98tgebude8h2r.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAg2we6pRnu9T_-rb0MoqXyhklHmjRYSz0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "891958953240-o3q6n5asmbvbdjk7mgu98tgebude8h2r.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "891958953240-2m2857cg1aa34rmuuv02elihu3ugb0s6.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "com.iraqconmetics.app"
+              }
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
