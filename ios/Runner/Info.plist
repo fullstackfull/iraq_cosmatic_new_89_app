@@ -1,9 +1,9 @@
-<?xml version="1.0" encoding="UTF-8"?>
+﻿<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
 	<key>GIDClientID</key>
-	<string>225848042220-r1hu9m0709q02ssahet2mg28fhkirbkj.apps.googleusercontent.com</string>
+	<string>891958953240-2m2857cg1aa34rmuuv02elihu3ugb0s6.apps.googleusercontent.com</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
 	<key>CFBundleDevelopmentRegion</key>
@@ -15,6 +15,8 @@
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
+	<string>IRQ Cosmetics</string>
+	<key>CFBundleDisplayName</key>
 	<string>IRQ Cosmetics</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
@@ -29,7 +31,7 @@
 			<string>Editor</string>
 			<key>CFBundleURLSchemes</key>
 			<array>
-				<string>com.googleusercontent.apps.225848042220-r1hu9m0709q02ssahet2mg28fhkirbkj</string>
+				<string>com.googleusercontent.apps.891958953240-2m2857cg1aa34rmuuv02elihu3ugb0s6</string>
 				<string>fb1234567890</string>
 				<string>syriacosmetics</string>
 			</array>
@@ -133,5 +135,7 @@
             </array>
         </dict>
     </dict>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 </dict>
 </plist>
