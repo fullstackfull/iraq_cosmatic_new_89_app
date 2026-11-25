@@ -18,6 +18,8 @@ import 'package:syriapharmacy/features/product_details/widgets/cart_bottom_sheet
 import 'package:syriapharmacy/common/basewidget/show_custom_snakbar_widget.dart';
 import 'package:syriapharmacy/features/product_details/controllers/product_details_controller.dart';
 import 'package:provider/provider.dart';
+import 'package:syriapharmacy/features/product_details/domain/models/product_details_model.dart';
+import 'package:syriapharmacy/main.dart';
 import 'package:syriapharmacy/features/splash/controllers/splash_controller.dart';
 import 'package:syriapharmacy/utill/app_constants.dart';
 
@@ -832,43 +834,60 @@ class _ProductWidgetState extends State<ProductWidget> {
     return (rounded > 0 && rounded <= 99) ? rounded : null;
   }
 
+  /// يمنع فتح أكثر من نافذة عند الضغط المتكرر على زر "أضف"
+  bool _openingCartSheet = false;
+
   Future<void> _openCartSheet(BuildContext context) async {
+    if (_openingCartSheet) return;
+    _openingCartSheet = true;
+
+    // نحفظ الـ Navigator قبل أي انتظار: إذا اختفى هذا المنتج من القائمة أثناء التحميل
+    // يبقى بإمكاننا إغلاق مؤشر التحميل، فلا تعلق الشاشة عليه.
+    final NavigatorState navigator = Navigator.of(context);
+    final detailsController = Provider.of<ProductDetailsController>(context, listen: false);
+    bool loaderOpen = true;
+
     showDialog(
         context: context,
         barrierDismissible: false,
         // Back during the fetch must dismiss the loader, not the listing.
-        builder: (_) => const PopScope(
-            canPop: false,
-            child: Center(child: CircularProgressIndicator())));
-    final detailsController =
-        Provider.of<ProductDetailsController>(context, listen: false);
-    await detailsController.getProductDetails(context,
-        widget.productModel.id.toString(), widget.productModel.slug.toString());
-    if (!context.mounted) return;
-    Navigator.pop(context);
+        builder: (_) => const PopScope(canPop: false, child: Center(child: CircularProgressIndicator())),
+    ).whenComplete(() => loaderOpen = false);
 
-    // A failed fetch leaves the PREVIOUS product in the controller; opening the
-    // sheet on it would add the wrong product to the cart.
-    if (detailsController.productDetailsModel?.id != widget.productModel.id) {
-      showCustomSnackBarWidget(
-          getTranslated('product_not_found', context) ?? '', context,
+    ProductDetailsModel? product;
+    try {
+      // جلب مستقل لا يغيّر صفحة التفاصيل المفتوحة (كان سبب تعليق التحميل)
+      product = await detailsController.fetchProductForCartSheet(widget.productModel.slug.toString());
+    } catch (e) {
+      debugPrint('Quick add fetch failed: $e');
+    } finally {
+      if (loaderOpen && navigator.mounted) navigator.pop();
+      _openingCartSheet = false;
+    }
+
+    final BuildContext sheetContext = context.mounted ? context : navigator.context;
+    if (!sheetContext.mounted) return;
+
+    // نتأكد أن المنتج الذي وصل هو نفسه الذي ضغط عليه المستخدم
+    if (product == null || product.id != widget.productModel.id) {
+      showCustomSnackBarWidget(getTranslated('product_not_found', sheetContext) ?? '', sheetContext,
           snackBarType: SnackBarType.error);
       return;
     }
 
+    final ProductDetailsModel sheetProduct = product;
     showModalBottomSheet(
-      context: context,
+      context: sheetContext,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (con) => CartBottomSheetWidget(
-        product: Provider.of<ProductDetailsController>(context, listen: false)
-            .productDetailsModel,
+        product: sheetProduct,
         callback: () {
           if (Navigator.of(con).canPop()) {
             Navigator.of(con).pop();
           }
-          showCustomSnackBarWidget(
-              getTranslated('added_to_cart', context)!, context,
+          final BuildContext msgContext = Get.context ?? con;
+          showCustomSnackBarWidget(getTranslated('added_to_cart', msgContext)!, msgContext,
               snackBarType: SnackBarType.success);
           AppConstants.runAddToCartAnimation?.call(productImageKey);
         },
