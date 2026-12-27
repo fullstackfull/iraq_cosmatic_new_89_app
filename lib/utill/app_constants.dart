@@ -4,7 +4,7 @@ import 'package:syriapharmacy/localization/models/language_model.dart';
 import 'package:syriapharmacy/utill/images.dart';
 
 class AppConstants {
-  static const String appName = 'Syria Pharmacy';
+  static const String appName = 'IRQ Pharmacy';
   static const String slogan = 'Pharmacy Marketplace';
   /// This build's version. MUST match `version:` in pubspec.yaml (currently 2.1.0+41) — it is what
   /// the app tells the shop in X-App-Version, what Monitoring groups crashes and traffic by, and

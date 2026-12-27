@@ -365,6 +365,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                             .toggleIsNumberLoginScreenText();
                                                       }
                                                     },
+
                                                     isShowBorder: true,
                                                     borderRadius: 16,
                                                     borderColor:
@@ -378,7 +379,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                                     controller:
                                                         _emailPhoneController,
                                                     inputType:
-                                                        TextInputType.name,
+                                                        TextInputType.emailAddress,
                                                     labelText: getTranslated(
                                                         'email/phone', context),
                                                     required: true,
