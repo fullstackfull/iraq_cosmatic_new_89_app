@@ -39,7 +39,7 @@ void main() {
     Map<String, dynamic> campaigns(String arrangement,
             [List<String?> colours = const [
               '#F3D9DC',
-              '#053522',
+              '#4B2614',
               null,
               '#7A1F2B'
             ]]) =>
@@ -100,7 +100,7 @@ void main() {
         await draw(tester, campaigns(arrangement));
         for (final (index, ground) in const [
           (0, Color(0xFFF3D9DC)),
-          (1, Color(0xFF053522)),
+          (1, Color(0xFF4B2614)),
           (3, Color(0xFF7A1F2B)),
         ]) {
           for (final words in ['Campaign $index', 'See $index']) {
