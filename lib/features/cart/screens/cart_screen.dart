@@ -91,14 +91,17 @@ class CartScreenState extends State<CartScreen> {
     if (mounted) setState(cart.setCartData);
   }
 
-  /// The page stays while the customer shops on, so this is asked again for every shop that comes into the basket.
+  /// The page stays while the customer shops on, so this is asked again for every shop that comes into the basket. An order that goes one
+  /// way takes the first there is where none was chosen: this shop does not ask the customer for it.
   void _askHowItIsSent(CartBill bill) {
     final shipping = context.read<ShippingController>();
     if (_isSentByShops) {
       shipping.getShippingMethod(
           context, [for (final group in bill.groups) group.lines]);
     } else {
-      shipping.getAdminShippingMethodList(context);
+      shipping.getAdminShippingMethodList(context,
+          // Otherwise the products or their categories say what sending them costs, and there is no way to choose.
+          takesTheFirst: _config.inhouseSelectedShippingType == 'order_wise');
     }
   }
 
