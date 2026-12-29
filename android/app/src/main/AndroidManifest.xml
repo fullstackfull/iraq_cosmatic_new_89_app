@@ -187,14 +187,6 @@
                 <data android:pathPrefix="/iq/brand/" />
                 <data android:pathPrefix="/iq/products" />
                 <data android:pathPrefix="/iq/go/" />
-                <data android:pathPattern="/iq" />
-                <data android:pathPrefix="/iq/track-order" />
-                <data android:pathPrefix="/iq/referral-login" />
-                <data android:pathPrefix="/iq/product/" />
-                <data android:pathPrefix="/iq/vendor-shop/" />
-                <data android:pathPrefix="/iq/brand/" />
-                <data android:pathPrefix="/iq/products" />
-                <data android:pathPrefix="/iq/go/" />
             </intent-filter>
 
         </activity>
