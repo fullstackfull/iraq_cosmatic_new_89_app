@@ -1,20 +1,23 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+import 'package:syriapharmacy/common/page/shop_out_of_reach.dart';
+import 'package:syriapharmacy/features/auth/controllers/auth_controller.dart';
 import 'package:syriapharmacy/features/splash/controllers/splash_controller.dart';
 import 'package:syriapharmacy/features/splash/domain/models/config_model.dart';
+import 'package:syriapharmacy/features/splash/widgets/aura_launch.dart';
+import 'package:syriapharmacy/features/storefront/storefront_config.dart';
+import 'package:syriapharmacy/features/storefront/storefront_switcher.dart';
+import 'package:syriapharmacy/helper/country_code_helper.dart';
 import 'package:syriapharmacy/helper/network_info.dart';
-import 'package:syriapharmacy/features/splash/widgets/launch_transition_widget.dart';
 import 'package:syriapharmacy/helper/route_healper.dart';
 import 'package:syriapharmacy/main.dart';
 import 'package:syriapharmacy/push_notification/models/notification_body.dart';
-import 'package:syriapharmacy/features/auth/controllers/auth_controller.dart';
-import 'package:syriapharmacy/theme/controllers/theme_controller.dart';
+import 'package:syriapharmacy/push_notification/push_storefront_target.dart';
+import 'package:syriapharmacy/theme/experience/aura_ground.dart';
 import 'package:syriapharmacy/utill/app_constants.dart';
-import 'package:syriapharmacy/common/basewidget/no_internet_screen_widget.dart';
-import 'package:syriapharmacy/utill/images.dart';
-import 'package:flutter_animate/flutter_animate.dart';
-import 'package:provider/provider.dart';
+import 'package:syriapharmacy/utill/update_gate.dart';
 
 class SplashScreen extends StatefulWidget {
   final NotificationBody? body;
@@ -46,31 +49,13 @@ class SplashScreenState extends State<SplashScreen> {
   void initState() {
     super.initState();
 
-    // bool firstTime = true;
-    // _onConnectivityChanged = Connectivity().onConnectivityChanged.listen((ConnectivityResult result) {
-    //   if(!firstTime) {
-    //     bool isNotConnected = result != ConnectivityResult.wifi && result != ConnectivityResult.mobile;
-    //     isNotConnected ? const SizedBox() : ScaffoldMessenger.of(context).hideCurrentSnackBar();
-    //     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-    //       backgroundColor: isNotConnected ? Colors.red : Colors.green,
-    //       duration: Duration(seconds: isNotConnected ? 6000 : 3),
-    //       content: Text(isNotConnected ? getTranslated('no_connection', context)! : getTranslated('connected', context)!,
-    //         textAlign: TextAlign.center)));
-    //     if(!isNotConnected) {
-    //       _route();
-    //     }
-    //   }
-    //   firstTime = false;
-    // });
-
     // The launch sequence decides WHEN Home appears; the config work starts
     // now so a fast device is not made to wait out a fixed delay.
-    // شاشة البداية الآن هي شعار المشروع الجديد (مثل iraq_cosmetics) بدل
-    // تسلسل الفراشة القديم، فنعطي حركة الشعار وقتها ثم ننتقل.
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      await Future.delayed(const Duration(milliseconds: 1500));
-      if (mounted) _route();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _showLaunchOverlay();
+      _route();
     });
+    CountryCodeHelper.readNames();
   }
 
   @override
@@ -94,7 +79,7 @@ class SplashScreenState extends State<SplashScreen> {
       // No backdrop of its own: the sequence's gradient block starts full-height
       // and shrinks, and what it uncovers has to be the screen underneath — an
       // opaque layer here would hide exactly what the handover is revealing.
-      builder: (_) => LaunchTransitionWidget(
+      builder: (_) => AuraLaunch(
         appReady: _appReady.future,
         onFinished: _removeLaunchOverlay,
       ),
@@ -122,7 +107,7 @@ class SplashScreenState extends State<SplashScreen> {
           final config = Provider.of<SplashController>(Get.context!, listen: false)
               .configModel;
 
-          Future.delayed(const Duration(milliseconds: 0)).then((_) {
+          Future.delayed(const Duration(milliseconds: 0)).then((_) async {
             if (_updateIsRequired(config?.userAppVersionControl)) {
               RouterHelper.getUpdateRoute(action: RouteAction.pushReplacement);
             } else if (config?.maintenanceModeData?.maintenanceStatus == 1 &&
@@ -137,6 +122,28 @@ class SplashScreenState extends State<SplashScreen> {
               Provider.of<AuthController>(Get.context!, listen: false)
                   .updateToken(Get.context!);
               if (widget.body != null) {
+                // A PUSH THAT STARTED THE APP opens in the storefront it names, the same as one tapped while the app was running: the
+                // screen below is read under that market's headers, currency and caches. A push that names no storefront -- which is
+                // every push the backend sends today -- does not suspend here at all, so the routing below is reached in the same turn
+                // of the event loop it always was.
+                //
+                // THIS BRANCH IS NOT REACHED TODAY and that is said here rather than left to be found: `widget.body` is always null,
+                // because main.dart reads the initial message into MyApp(body:) and NOTHING READS IT AGAIN, and all three constructions
+                // of SplashScreen (route_healper.dart 1055 and 1172, and line 380 of this file) pass no body. So a cold-start push is
+                // routed nowhere at all -- a gap this feature did not make and does not close, recorded against J-11.3 in the tracker.
+                // The settle is here so that the day the body is wired through, a push about another market does not open its order under
+                // the market the app happened to resolve at launch.
+                //
+                // Making this callback `async` for the await does move where a throw from the routing below surfaces: an async function
+                // completes its future with the error instead of throwing into initConfig, which does not wrap the call. So a bad push
+                // payload -- an order id that is null, a product id that will not parse -- no longer stops initConfig half way through
+                // the theme and the operational topics; it is reported as an unhandled async error instead. That is the better of the
+                // two, and it is said out loud rather than left to be discovered.
+                final Future<void>? movingStorefront =
+                    PushStorefrontTarget.enter(widget.body!, Get.context);
+                if (movingStorefront != null) {
+                  await movingStorefront;
+                }
                 if (widget.body!.type == 'order') {
                   RouterHelper.getOrderDetailsScreenRoute(
                     action: RouteAction.pushReplacement,
@@ -169,28 +176,12 @@ class SplashScreenState extends State<SplashScreen> {
                       action: RouteAction.pushReplacement, fromNotification: true);
                 }
               } else {
-                // Navigator.of(Get.context!).pushReplacement(
-                //   PageRouteBuilder(
-                //     pageBuilder: (context, animation, secondaryAnimation) => const DashBoardScreen(),
-                //     transitionDuration: Duration.zero, // Removes transition duration
-                //     reverseTransitionDuration: Duration.zero, // Removes reverse transition
-                //     transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
-                //   ),
-                // );
-
                 RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
               }
             } else if (Provider.of<SplashController>(Get.context!, listen: false)
                 .showIntro()!) {
               RouterHelper.getOnboardingRoute(
-                action: RouteAction.pushReplacement,
-                indicatorColor:
-                Provider.of<ThemeController>(Get.context!, listen: false)
-                    .darkTheme
-                    ? Theme.of(Get.context!).colorScheme.onTertiary
-                    : Theme.of(Get.context!).hintColor,
-                selectedIndicatorColor: Theme.of(Get.context!).primaryColor,
-              );
+                action: RouteAction.pushReplacement);
             } else {
               if (Provider.of<AuthController>(Get.context!, listen: false)
                   .getGuestToken() !=
@@ -198,34 +189,16 @@ class SplashScreenState extends State<SplashScreen> {
                   Provider.of<AuthController>(Get.context!, listen: false)
                       .getGuestToken() !=
                       '1') {
-                // Navigator.of(Get.context!).pushReplacement(
-                //   PageRouteBuilder(
-                //     pageBuilder: (context, animation, secondaryAnimation) => const DashBoardScreen(),
-                //     transitionDuration: Duration.zero, // Removes transition duration
-                //     reverseTransitionDuration: Duration.zero, // Removes reverse transition
-                //     transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
-                //   ),
-                // );
-
                 RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
               } else {
                 Provider.of<AuthController>(Get.context!, listen: false)
                     .getGuestIdUrl();
                 RouterHelper.getDashboardRoute(action: RouteAction.pushReplacement);
-
-                // Navigator.of(Get.context!).pushReplacement(
-                //   PageRouteBuilder(
-                //     pageBuilder: (context, animation, secondaryAnimation) => const DashBoardScreen(),
-                //     transitionDuration: Duration.zero, // Removes transition duration
-                //     reverseTransitionDuration: Duration.zero, // Removes reverse transition
-                //     transitionsBuilder: (context, animation, secondaryAnimation, child) => child,
-                //   ),
-                // );
               }
             }
           });
           //  });
-        }, (ConfigModel? configModel) {
+        }, (ConfigModel? configModel) async {
           Provider.of<SplashController>(Get.context!, listen: false)
               .initSharedPrefData();
           // Timer(const Duration(seconds: 1), () {
@@ -244,6 +217,17 @@ class SplashScreenState extends State<SplashScreen> {
             Provider.of<AuthController>(Get.context!, listen: false)
                 .updateToken(Get.context!);
             if (widget.body != null) {
+              // A PUSH THAT STARTED THE APP opens in the storefront it names, the same as one tapped while the app was running: the
+              // screen below is read under that market's headers, currency and caches. A push that names no storefront -- which is
+              // every push the backend sends today -- does not suspend here at all, so the routing below is reached in the same turn
+              // of the event loop it always was. Making this callback `async` moves where a throw from the routing below surfaces, the
+              // same way as in the branch above: into this future rather than into initConfig, which does not wrap the call. And as in
+              // the branch above, this one is not reached today -- nothing supplies `widget.body`.
+              final Future<void>? movingStorefront =
+                  PushStorefrontTarget.enter(widget.body!, Get.context);
+              if (movingStorefront != null) {
+                await movingStorefront;
+              }
               if (widget.body!.type == 'order') {
                 RouterHelper.getOrderDetailsScreenRoute(
                   action: RouteAction.pushReplacement,
@@ -281,14 +265,7 @@ class SplashScreenState extends State<SplashScreen> {
               .showIntro()! &&
               !configModel!.hasLocaldb!) {
             RouterHelper.getOnboardingRoute(
-              action: RouteAction.pushReplacement,
-              indicatorColor:
-              Provider.of<ThemeController>(Get.context!, listen: false)
-                  .darkTheme
-                  ? Theme.of(Get.context!).colorScheme.onTertiary
-                  : Theme.of(Get.context!).hintColor,
-              selectedIndicatorColor: Theme.of(Get.context!).primaryColor,
-            );
+                action: RouteAction.pushReplacement);
           } else if (!configModel!.hasLocaldb! ||
               (configModel.hasLocaldb! &&
                   configModel.localMaintenanceMode! &&
@@ -312,158 +289,69 @@ class SplashScreenState extends State<SplashScreen> {
           }
           // });
         }).then((bool isSuccess) {
-      if (isSuccess) {}
+      if (isSuccess) {
+        _refreshStorefronts();
+      }
     });
   }
 
-  /// Whether this build is too old to run, per the shop's own setting.
-  ///
-  /// Two things decide it, and only one of them used to be read. The shop stores a minimum version
-  /// AND a switch next to it, and the switch was ignored here: a merchant who turned forced updates
-  /// off in Admin -> Business Settings -> App Settings watched the app go on forcing them, with no
-  /// way from the panel to stop it.
-  ///
-  /// The comparison is only meaningful when both numbers come from the same release line. A shop
-  /// whose minimum still carries an older lineage's numbering (the installer's default is 14.1)
-  /// will hold back a perfectly current build until that field is set to this app's own numbering.
-  bool _updateIsRequired(UserAppVersionControl? control) {
-    final platform = Platform.isIOS ? control?.forIos : control?.forAndroid;
-
-    if (platform == null || platform.status != 1) {
-      return false;
+  /// Once the shop's config has loaded, asks the server which storefronts it lists and which may sell yet, and moves a customer whose
+  /// storefront was dropped to the default one. Nothing is asked while storefronts are off.
+  void _refreshStorefronts() {
+    final BuildContext? appContext = Get.context;
+    if (!StorefrontConfig.enabled || appContext == null) {
+      return;
     }
 
-    final minimum = platform.version;
-    if (minimum == null || minimum.trim().isEmpty) {
-      return false;
-    }
-
-    return compareVersions(minimum, AppConstants.appVersion) == 1;
+    unawaited(Provider.of<StorefrontSwitcher>(appContext, listen: false)
+        .followTheServersList());
   }
 
-  int compareVersions(String version1, String version2) {
-    List<String> v1Components = version1.split('.');
-    List<String> v2Components = version2.split('.');
-
-    int maxLength = v1Components.length > v2Components.length
-        ? v1Components.length
-        : v2Components.length;
-
-    for (int i = 0; i < maxLength; i++) {
-      int v1Part =
-      i < v1Components.length ? int.tryParse(v1Components[i]) ?? 0 : 0;
-      int v2Part =
-      i < v2Components.length ? int.tryParse(v2Components[i]) ?? 0 : 0;
-
-      if (v1Part > v2Part) return 1;
-      if (v1Part < v2Part) return -1;
-    }
-
-    return 0;
-  }
+  /// Whether this build is too old to run, per the shop's own setting (see [UpdateGate.isRequired], which holds the rule and its tests).
+  bool _updateIsRequired(UserAppVersionControl? control) =>
+      UpdateGate.isRequired(
+        control: control,
+        isIos: Platform.isIOS,
+        installedVersion: AppConstants.appVersion,
+      );
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      key: _globalKey,
-      body: Provider.of<SplashController>(context).hasConnection
-      // The opening is drawn by the overlay above this route; the route
-      // itself only holds the brand colour behind it.
-          ? const SplashWidget()
-          : Builder(builder: (context) {
-        // Nothing to open into: the sequence steps aside for the message.
-        WidgetsBinding.instance
-            .addPostFrameCallback((_) => _removeLaunchOverlay());
-        return const NoInternetOrDataScreenWidget(
-            isNoInternet: true, child: SplashScreen());
-      }),
+    final splash = Provider.of<SplashController>(context);
+    if (splash.isOutOfReach) {
+      // Nothing to open into: the sequence steps aside for the message.
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _removeLaunchOverlay());
+      return ShopOutOfReach(hasConnection: splash.hasConnection);
+    }
+
+    return AuraToTheEdge(
+      color: AuraLaunch.ground,
+      child: Scaffold(
+        key: _globalKey,
+        backgroundColor: AuraLaunch.ground,
+        // The opening is drawn by the overlay above this route; the route
+        // itself only holds the brand colour behind it.
+        body: const SplashWidget(),
+      ),
     );
   }
 }
 
+/// The launch surface — the approved Concept 3A sequence.
+///
+/// It is shown both while the shop's config is still loading and while the
+/// splash screen decides where to send the shopper; the sequence holds its
+/// resting frame until the app is ready and then hands over to Home itself, so
+/// there is one opening rather than a splash followed by a second animation.
 class SplashWidget extends StatelessWidget {
   const SplashWidget({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFFFFFFFF), Color(0xFFF1FAFD), Color(0xFFE8F5F8)],
-          stops: [0.0, 0.6, 1.0],
-        ),
-      ),
-      child: Stack(
-        children: [
-          // Main center content (Logo + Loading indicator)
-          Center(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                // Logo with multi-layered springy pop, focus blur, and metallic shimmer reflection
-                Image.asset(
-                  Images.logo,
-                  width: 230,
-                  height: 230,
-                  fit: BoxFit.contain,
-                )
-                    .animate()
-                    .fadeIn(duration: 850.ms, curve: Curves.easeOut)
-                    .scale(
-                  begin: const Offset(0.55, 0.55),
-                  end: const Offset(1.0, 1.0),
-                  duration: 1100.ms,
-                  curve: Curves.easeOutBack, // springy rebound effect
-                )
-                    .blurXY(
-                  begin: 12,
-                  end: 0,
-                  duration: 900.ms,
-                  curve: Curves.easeOutCubic,
-                )
-                    .then(delay: 200.ms) // wait for pop to settle
-                    .shimmer(
-                  duration: 1300.ms,
-                  color: Colors.white.withOpacity(0.65),
-                  angle: 45 * (3.14159 / 180),
-                ),
-
-                const SizedBox(height: 20),
-
-                // Premium minimal progress indicator that fades and slides up smoothly
-                SizedBox(
-                  width: 50,
-                  height: 4,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: LinearProgressIndicator(
-                      backgroundColor: const Color(0xFFE2E8F0),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        Theme.of(context).primaryColor,
-                      ),
-                    ),
-                  ),
-                )
-                    .animate()
-                    .fadeIn(
-                  delay: 1100.ms,
-                  duration: 650.ms,
-                  curve: Curves.easeOut,
-                )
-                    .slideY(
-                  begin: 0.7,
-                  end: 0,
-                  delay: 1100.ms,
-                  duration: 650.ms,
-                  curve: Curves.easeOutCubic,
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    // A branded surface: the device's dark-mode choice does not apply here.
+    // The animated layer lives in the root overlay, so it can outlive this
+    // route and finish over the screen that replaces it.
+    return const AuraLaunch();
   }
 }

@@ -1,3 +1,4 @@
 <resources>
-    <color name="launch_background">#FFE6D5C5</color>
+    <color name="launch_background">#FFF6E9DC</color>
+    <color name="notification_color">#4B2614</color>
 </resources>
