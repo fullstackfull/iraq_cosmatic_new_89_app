@@ -134,15 +134,14 @@ Future<void> putInTheCart(ACustomer customer, {Seen seen = _unseen}) async {
   await customer.hearItOut();
 }
 
-/// From the cart to an order. Delivery costs 25 dirhams here, and the app has to ask for it before it lets the customer on.
+/// From the cart to an order. Delivery costs 25 dirhams here, and this shop takes the first way of sending by itself: the customer is not
+/// asked, and sees which one it is and what it costs before going on.
 Future<void> checkOut(ACustomer customer,
     {required String? by, Seen seen = _unseen}) async {
   RouterHelper.getCartScreenRoute(action: RouteAction.push);
   await customer.see(find.text(customer.words('checkout')));
   await seen('cart');
-  await customer.tap(find.text(customer.words('checkout')));
-  await customer.tap(find.textContaining('Dubai delivery'));
-  await customer.tap(find.text(customer.words('select')));
+  await customer.see(find.textContaining('Dubai delivery'));
   await customer.see(find.text('275.00 AED'));
   await customer.tap(find.text(customer.words('checkout')));
 
