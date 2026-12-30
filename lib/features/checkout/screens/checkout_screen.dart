@@ -6,6 +6,7 @@ import 'package:syriapharmacy/common/page/aura_parts.dart';
 import 'package:syriapharmacy/common/page/aura_receipt.dart';
 import 'package:syriapharmacy/features/order/order_stage.dart';
 import 'package:syriapharmacy/features/address/controllers/address_controller.dart';
+import 'package:syriapharmacy/features/address/domain/models/address_model.dart';
 import 'package:syriapharmacy/features/cart/domain/models/cart_model.dart';
 import 'package:syriapharmacy/features/checkout/controllers/checkout_controller.dart';
 import 'package:syriapharmacy/features/checkout/domain/models/placed_order.dart';
@@ -394,7 +395,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
           couponCode: _coupon.isApplied ? _coupon.couponCode : null);
       if (!mounted) return;
       setState(() => _isLookingAgain = false);
-      if (_isAnotherBasket(cart, checkout)) return;
+      if (_isAnotherBasket(cart, checkout) || !_isAddressed()) return;
     }
 
     _pay(checkout);
@@ -426,7 +427,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
     final orderProvider =
         Provider.of<CheckoutController>(context, listen: false);
 
-    if (orderProvider.addressIndex == null && widget.hasPhysical) {
+    if (orderProvider.deliveryAddress == null && widget.hasPhysical) {
       RouterHelper.getSavedAddressListRoute(fromGuest: _isGuest);
       _warn('select_a_shipping_address');
       return false;
@@ -446,7 +447,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
       _warn('you_cant_place_order_of_digital_product_without_billing_address');
       return false;
     }
-    if (_billingAddress && orderProvider.addressOfTheBill == null) {
+    if (_billingAddress && orderProvider.billAddress == null) {
       RouterHelper.getSavedBillingAddressListRoute(fromGuest: _isGuest);
       _warn('select_a_billing_address');
       return false;
@@ -461,20 +462,16 @@ class CheckoutScreenState extends State<CheckoutScreen> {
   void _pay(CheckoutController checkout) {
     final coupon = Provider.of<CouponController>(context, listen: false);
     final profile = Provider.of<ProfileController>(context, listen: false);
-    final addresses =
-        Provider.of<AddressController>(context, listen: false).addressList;
     final hasCoupon = coupon.discount != null && coupon.discount != 0;
     final String orderNote = checkout.orderNoteController.text.trim();
     final String couponCode = hasCoupon ? coupon.couponCode : '';
     final String couponAmount = hasCoupon ? coupon.discount.toString() : '0';
     // On one page there is one address: the order's, and the bill's alone where nothing is shipped.
-    final int? goesTo =
-        widget.isOnOnePage ? checkout.addressOfTheBill : checkout.addressIndex;
-    final String addressId =
-        goesTo != null ? addresses![goesTo].id.toString() : '';
-    final String billingAddressId = _billingAddress
-        ? addresses![checkout.addressOfTheBill!].id.toString()
-        : '';
+    final AddressModel? goesTo =
+        widget.isOnOnePage ? checkout.billAddress : checkout.deliveryAddress;
+    final String addressId = '${goesTo?.id ?? ''}';
+    final String billingAddressId =
+        _billingAddress ? '${checkout.billAddress?.id ?? ''}' : '';
 
     checkout.keepWhatIsOrdered(_whatIsOrdered(checkout));
 
