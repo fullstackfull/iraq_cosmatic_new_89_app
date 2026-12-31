@@ -31,6 +31,7 @@ import 'package:syriapharmacy/helper/phone_verification_helper.dart';
 import 'package:syriapharmacy/helper/velidate_check.dart';
 import 'package:syriapharmacy/localization/language_constrants.dart';
 import 'package:syriapharmacy/theme/experience/aura_look.dart';
+import 'package:syriapharmacy/utill/home_country.dart';
 
 /// Where the order goes, answered in the page of the order itself: the address the customer used before is chosen for them, and a customer
 /// without one writes it here instead of on a page of its own.
@@ -98,10 +99,11 @@ class AddressInThePageState extends State<AddressInThePage> {
   @override
   void initState() {
     super.initState();
-    final country = CountryCode.fromCountryCode(_config?.countryCode ?? 'IQ');
+    final country = CountryCode.fromCountryCode(
+        _config?.countryCode ?? HomeCountry.current.code);
     _country = country.name ?? '';
     CountryCodeHelper.readNames();
-    _auth.setCountryCode(country.dialCode ?? '+964', notify: false);
+    _auth.setCountryCode(country.dialCode ?? '', notify: false);
     _location.setLocationController('');
     if (_hasFixedCountries) _addresses.getRestrictedDeliveryCountryList();
     if (_hasFixedPostcodes) _addresses.getRestrictedDeliveryZipList();

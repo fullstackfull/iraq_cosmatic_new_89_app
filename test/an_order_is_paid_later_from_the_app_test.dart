@@ -283,7 +283,6 @@ void main() {
 
       await ScreenHarness.open(tester,
           screen: const CheckoutScreen(
-              isOnOnePage: false,
               cartList: <CartModel>[],
               discount: 0.75,
               tax: 0,

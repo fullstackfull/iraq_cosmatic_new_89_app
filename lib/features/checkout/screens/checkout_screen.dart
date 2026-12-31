@@ -4,6 +4,7 @@ import 'package:syriapharmacy/common/page/aura_page.dart';
 import 'package:syriapharmacy/common/page/aura_pay_line.dart';
 import 'package:syriapharmacy/common/page/aura_parts.dart';
 import 'package:syriapharmacy/common/page/aura_receipt.dart';
+import 'package:syriapharmacy/data/services/analytics_reporter.dart';
 import 'package:syriapharmacy/features/order/order_stage.dart';
 import 'package:syriapharmacy/features/address/controllers/address_controller.dart';
 import 'package:syriapharmacy/features/address/domain/models/address_model.dart';
@@ -38,12 +39,13 @@ import 'package:syriapharmacy/features/checkout/widgets/order_tax_note_widget.da
 import 'package:syriapharmacy/features/checkout/widgets/shipping_details_widget.dart';
 import 'package:syriapharmacy/features/checkout/widgets/wallet_payment_widget.dart';
 import 'package:syriapharmacy/features/checkout/widgets/ways_to_pay.dart';
+import 'package:syriapharmacy/features/splash/domain/models/capabilities.dart';
 import 'package:provider/provider.dart';
 import 'package:syriapharmacy/theme/experience/aura_look.dart';
-import 'package:syriapharmacy/utill/app_constants.dart';
 import 'package:syriapharmacy/utill/custom_themes.dart';
 
 import '../../../services/meta_tracking_service.dart';
+import 'package:syriapharmacy/features/parcels/notice_of_parcels.dart';
 
 class CheckoutScreen extends StatefulWidget {
   final List<CartModel> cartList;
@@ -57,9 +59,6 @@ class CheckoutScreen extends StatefulWidget {
   final bool hasPhysical;
   final int quantity;
 
-  /// Whether the address is written and the way to pay is chosen in this very page.
-  final bool isOnOnePage;
-
   const CheckoutScreen(
       {super.key,
       required this.cartList,
@@ -71,8 +70,7 @@ class CheckoutScreen extends StatefulWidget {
       this.sellerId,
       this.onlyDigital = false,
       required this.quantity,
-      required this.hasPhysical,
-      this.isOnOnePage = AppConstants.isOrderedOnOnePage});
+      required this.hasPhysical});
 
   @override
   CheckoutScreenState createState() => CheckoutScreenState();
@@ -84,6 +82,10 @@ class CheckoutScreenState extends State<CheckoutScreen> {
   final GlobalKey<AddressInThePageState> _address =
       GlobalKey<AddressInThePageState>();
   final GlobalKey _waysToPay = GlobalKey();
+
+  /// Whether the address is written and the way to pay is chosen in this very page. It stays what it was when the page opened, whatever the
+  /// shop says meanwhile.
+  late final bool _isOnOnePage;
 
   /// The note a customer who pays at the door wants change for, where that is asked in this page.
   final TextEditingController _change = TextEditingController();
@@ -128,6 +130,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
   @override
   void initState() {
     super.initState();
+    AnalyticsReporter.checkoutOpened();
     final checkout = Provider.of<CheckoutController>(context, listen: false);
     _knownBefore = Provider.of<CartController>(context, listen: false).cartList;
     Provider.of<AddressController>(context, listen: false).getAddressList();
@@ -142,7 +145,10 @@ class CheckoutScreenState extends State<CheckoutScreen> {
           .getCartData(context, reload: false);
     }
     checkout.resetPaymentMethod();
-    if (widget.isOnOnePage &&
+    _isOnOnePage = splashController.configModel?.capabilities
+            .has(Capabilities.orderOnOnePage) ??
+        false;
+    if (_isOnOnePage &&
         WaysToPay.takesCash(splashController.configModel,
             onlyDigital: widget.onlyDigital)) {
       checkout.setOfflineChecked('cod', notify: false);
@@ -167,7 +173,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
       checkout.toggleTermsCheck(isUpdate: false);
     }
 
-    _billingAddress = widget.isOnOnePage ||
+    _billingAddress = _isOnOnePage ||
         splashController.configModel!.billingInputByCustomer == 1;
     checkout.clearData();
 
@@ -178,6 +184,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
 
   @override
   void dispose() {
+    AnalyticsReporter.checkoutClosed();
     if (_isTaken) _coupon.removePrevCouponData();
     _couponField.dispose();
     _change.dispose();
@@ -235,7 +242,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
           child:
               Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             const WayBackToTheSmallShop(),
-            if (widget.isOnOnePage) ...[
+            if (_isOnOnePage) ...[
               AddressInThePage(
                   key: _address,
                   hasPhysical: widget.hasPhysical,
@@ -266,6 +273,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
                   controller: checkout.orderNoteController),
             ),
             _receipt(),
+            const NoticeOfParcels(),
           ]),
         ),
       ],
@@ -277,35 +285,33 @@ class CheckoutScreenState extends State<CheckoutScreen> {
     String words(String key) => getTranslated(key, context)!;
 
     return Column(
-      key: _waysToPay,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        AuraHeading(words('choose_payment_method')),
-        if (_hasAskedWithoutPayment && !_hasPayment(checkout))
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-            child: Semantics(
-              liveRegion: true,
-              child: Text(words('needed_for_the_order'),
-                  style: textMedium.copyWith(
-                      fontSize: 14, height: 1.5, color: palette.warning)),
+        key: _waysToPay,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AuraHeading(words('choose_payment_method')),
+          if (_hasAskedWithoutPayment && !_hasPayment(checkout))
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(words('needed_for_the_order'),
+                    style: textMedium.copyWith(
+                        fontSize: 14, height: 1.5, color: palette.warning)),
+              ),
             ),
-          ),
-        WaysToPay(
-          onlyDigital: widget.onlyDigital,
-          payableAmount: _payableAmount,
-          change: _change,
-          saysTheAmount: false,
-          whenNone: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
-            child: Text(words('no_payment_method_available_right_now'),
-                style: textRegular.copyWith(
-                    fontSize: 14, height: 1.5, color: palette.mutedText)),
-          ),
-        ),
-        const SizedBox(height: 8),
-      ],
-    );
+          WaysToPay(
+              onlyDigital: widget.onlyDigital,
+              payableAmount: _payableAmount,
+              change: _change,
+              saysTheAmount: false,
+              whenNone: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
+                child: Text(words('no_payment_method_available_right_now'),
+                    style: textRegular.copyWith(
+                        fontSize: 14, height: 1.5, color: palette.mutedText)),
+              )),
+          const SizedBox(height: 8),
+        ]);
   }
 
   /// The shop orders what is in the basket. Where that was changed meanwhile, on another device for instance, it is no longer what this page
@@ -369,7 +375,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
   /// the customer is asked again.
   bool _hasPayment(CheckoutController checkout) =>
       (checkout.paymentMethodIndex != -1 &&
-          (!widget.isOnOnePage ||
+          (!_isOnOnePage ||
               WaysToPay.onlineFor(context, _payableAmount)
                   .contains(checkout.paymentMethodIndex))) ||
       checkout.isCODChecked ||
@@ -377,16 +383,16 @@ class CheckoutScreenState extends State<CheckoutScreen> {
       checkout.isWalletChecked;
 
   Future<void> _proceed() async {
-    if (_isLookingAgain || (!widget.isOnOnePage && !_isAddressed())) return;
+    if (_isLookingAgain || (!_isOnOnePage && !_isAddressed())) return;
 
     final checkout = Provider.of<CheckoutController>(context, listen: false);
     if (checkout.isCheckCreateAccount &&
         !(passwordFormKey.currentState?.validate() ?? false)) {
       return;
     }
-    if (widget.isOnOnePage &&
-        (!await _settleThePage(checkout) || !_isAddressed())) {
-      return;
+    if (_isOnOnePage) {
+      final isSettled = await _settleThePage(checkout);
+      if (!isSettled || !mounted || !_isAddressed()) return;
     }
 
     if (_hasPayment(checkout)) {
@@ -470,7 +476,7 @@ class CheckoutScreenState extends State<CheckoutScreen> {
     final String couponAmount = hasCoupon ? coupon.discount.toString() : '0';
     // On one page there is one address: the order's, and the bill's alone where nothing is shipped.
     final AddressModel? goesTo =
-        widget.isOnOnePage ? checkout.billAddress : checkout.deliveryAddress;
+        _isOnOnePage ? checkout.billAddress : checkout.deliveryAddress;
     final String addressId = '${goesTo?.id ?? ''}';
     final String billingAddressId =
         _billingAddress ? '${checkout.billAddress?.id ?? ''}' : '';
@@ -499,7 +505,9 @@ class CheckoutScreenState extends State<CheckoutScreen> {
           orderNote: orderNote);
     } else if (checkout.isOfflineChecked) {
       RouterHelper.getOfflinePaymentScreen(
-          payableAmount: _payableAmount, callback: _callback);
+          payableAmount: _payableAmount,
+          callback: _callback,
+          isOnOnePage: _isOnOnePage);
     } else if (checkout.isWalletChecked) {
       _openTheWallet(
           balance: profile.balance ?? 0,
