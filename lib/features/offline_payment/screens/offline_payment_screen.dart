@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:syriapharmacy/features/address/domain/models/address_model.dart';
 import 'package:syriapharmacy/common/page/aura_page.dart';
 import 'package:syriapharmacy/features/offline_payment/widgets/offline_payment_form.dart';
 import 'package:syriapharmacy/common/basewidget/custom_button_widget.dart';
-import 'package:syriapharmacy/features/address/controllers/address_controller.dart';
+import 'package:syriapharmacy/common/basewidget/show_custom_snakbar_widget.dart';
 import 'package:syriapharmacy/features/checkout/controllers/checkout_controller.dart';
 import 'package:syriapharmacy/helper/price_converter.dart';
 import 'package:syriapharmacy/localization/language_constrants.dart';
@@ -35,7 +36,6 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
   Widget build(BuildContext context) {
     final checkoutProvider = context.watch<CheckoutController>();
     final couponProvider = context.watch<CouponController>();
-    final locationProvider = context.watch<AddressController>();
 
     return AuraPage(
       title: getTranslated('offline_payment', context)!,
@@ -56,23 +56,30 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                         couponProvider.discount != 0
                     ? couponProvider.discount.toString()
                     : '0';
+                final bool needsABillAddress =
+                    Provider.of<SplashController>(context, listen: false)
+                            .configModel
+                            ?.billingInputByCustomer ==
+                        1;
+                final String? missing = checkoutProvider.isDeliveryAddressGone
+                    ? 'select_a_shipping_address'
+                    : needsABillAddress && checkoutProvider.billAddress == null
+                        ? 'select_a_billing_address'
+                        : null;
+                if (missing != null) {
+                  showCustomSnackBarWidget(
+                      getTranslated(missing, context), context,
+                      snackBarType: SnackBarType.warning);
+                  return;
+                }
                 // An order that is made on one page has one address; see CheckoutScreen._pay.
-                final int? goesTo = AppConstants.isOrderedOnOnePage
-                    ? checkoutProvider.addressOfTheBill
-                    : checkoutProvider.addressIndex;
-                String addressId = goesTo != null
-                    ? locationProvider.addressList![goesTo].id.toString()
+                final AddressModel? goesTo = AppConstants.isOrderedOnOnePage
+                    ? checkoutProvider.billAddress
+                    : checkoutProvider.deliveryAddress;
+                final String addressId = '${goesTo?.id ?? ''}';
+                final String billingAddressId = needsABillAddress
+                    ? '${checkoutProvider.billAddress?.id ?? ''}'
                     : '';
-
-                String billingAddressId =
-                    (Provider.of<SplashController>(context, listen: false)
-                                .configModel!
-                                .billingInputByCustomer ==
-                            1)
-                        ? locationProvider
-                            .addressList![checkoutProvider.addressOfTheBill!].id
-                            .toString()
-                        : '';
 
                 checkoutProvider.placeOrder(
                   callback: widget.callback,
