@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:syriapharmacy/features/address/domain/models/address_model.dart';
 import 'package:syriapharmacy/common/page/aura_page.dart';
+import 'package:syriapharmacy/features/address/domain/models/address_model.dart';
 import 'package:syriapharmacy/features/offline_payment/widgets/offline_payment_form.dart';
 import 'package:syriapharmacy/common/basewidget/custom_button_widget.dart';
 import 'package:syriapharmacy/common/basewidget/show_custom_snakbar_widget.dart';
@@ -9,14 +9,20 @@ import 'package:syriapharmacy/helper/price_converter.dart';
 import 'package:syriapharmacy/localization/language_constrants.dart';
 import 'package:syriapharmacy/features/coupon/controllers/coupon_controller.dart';
 import 'package:syriapharmacy/features/splash/controllers/splash_controller.dart';
-import 'package:syriapharmacy/utill/app_constants.dart';
 import 'package:provider/provider.dart';
 
 class OfflinePaymentScreen extends StatefulWidget {
   final double payableAmount;
   final Function callback;
+
+  /// An order that is made on one page has one address, the one of its bill.
+  final bool isOnOnePage;
+
   const OfflinePaymentScreen(
-      {super.key, required this.payableAmount, required this.callback});
+      {super.key,
+      required this.payableAmount,
+      required this.callback,
+      this.isOnOnePage = false});
 
   @override
   State<OfflinePaymentScreen> createState() => _OfflinePaymentScreenState();
@@ -72,8 +78,7 @@ class _OfflinePaymentScreenState extends State<OfflinePaymentScreen> {
                       snackBarType: SnackBarType.warning);
                   return;
                 }
-                // An order that is made on one page has one address; see CheckoutScreen._pay.
-                final AddressModel? goesTo = AppConstants.isOrderedOnOnePage
+                final AddressModel? goesTo = widget.isOnOnePage
                     ? checkoutProvider.billAddress
                     : checkoutProvider.deliveryAddress;
                 final String addressId = '${goesTo?.id ?? ''}';

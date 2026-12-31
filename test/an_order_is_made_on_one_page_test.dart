@@ -19,6 +19,7 @@ import 'package:syriapharmacy/features/checkout/controllers/checkout_controller.
 import 'package:syriapharmacy/features/checkout/domain/services/checkout_service_interface.dart';
 import 'package:syriapharmacy/features/checkout/screens/checkout_screen.dart';
 import 'package:syriapharmacy/features/checkout/widgets/address_in_the_page.dart';
+import 'package:syriapharmacy/features/checkout/widgets/choose_payment_widget.dart';
 import 'package:syriapharmacy/features/checkout/widgets/shipping_details_widget.dart';
 import 'package:syriapharmacy/features/coupon/controllers/coupon_controller.dart';
 import 'package:syriapharmacy/features/coupon/domain/services/coupon_service_interface.dart';
@@ -29,6 +30,7 @@ import 'package:syriapharmacy/features/profile/controllers/profile_contrroller.d
 import 'package:syriapharmacy/features/profile/domain/services/profile_service_interface.dart';
 import 'package:syriapharmacy/features/shipping/controllers/shipping_controller.dart';
 import 'package:syriapharmacy/features/shipping/domain/services/shipping_service_interface.dart';
+import 'package:syriapharmacy/features/splash/domain/models/capabilities.dart';
 import 'package:syriapharmacy/features/splash/domain/models/config_model.dart';
 import 'package:syriapharmacy/features/storefront/storefront_config.dart';
 import 'package:syriapharmacy/localization/controllers/localization_controller.dart';
@@ -177,7 +179,7 @@ class _Door implements AuthServiceInterface {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-/// This shop's order is made on one page: the address is written there or taken from the saved ones, the ways to pay lie open with cash
+/// Where the shop has it switched on, an order is made on one page: the address is written there or taken from the saved ones, the ways to pay lie open with cash
 /// chosen, and one button keeps the address, chooses it and sends the order.
 ///
 ///   flutter test test/an_order_is_made_on_one_page_test.dart
@@ -207,6 +209,7 @@ void main() {
     bool hasPhysical = true,
     bool takesCash = true,
     List<PayLaterMethod> payLater = const [],
+    bool isOnOnePage = true,
   }) async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final preferences = await SharedPreferences.getInstance();
@@ -218,6 +221,12 @@ void main() {
         screenSize: const Size(600, 3200),
         config: shopConfig(systemTaxIncludeStatus: 1)
           ..countryCode = 'IQ'
+          ..capabilities = Capabilities.fromConfig({
+            'capabilities': {
+              'version': 1,
+              'customers': {Capabilities.orderOnOnePage: isOnOnePage},
+            },
+          })
           ..cashOnDelivery = takesCash
           ..digitalPayment = true
           ..paymentMethodImagePath = 'https://shop.example/gateway'
@@ -296,8 +305,15 @@ void main() {
   final home = AddressModel(
       id: 12, contactPersonName: 'Zainab', address: 'Karrada', city: 'Baghdad');
 
-  test('this shop orders on one page', () {
-    expect(AppConstants.isOrderedOnOnePage, isTrue);
+  testWidgets('where the shop has it off, address and payment have their pages',
+      (tester) async {
+    await open(tester, saved: [home], isOnOnePage: false);
+
+    expect(find.byType(AddressInThePage), findsNothing);
+    expect(find.byType(ShippingDetailsWidget), findsOneWidget);
+    expect(find.byType(ChoosePaymentWidget), findsOneWidget);
+    expect(find.byType(ChangeAmountField), findsNothing);
+    expect(checkout.isCODChecked, isFalse);
   });
 
   testWidgets('a customer with an address has only to confirm', (tester) async {

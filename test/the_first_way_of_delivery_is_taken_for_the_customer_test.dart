@@ -13,6 +13,7 @@ import 'package:syriapharmacy/features/coupon/controllers/coupon_controller.dart
 import 'package:syriapharmacy/features/coupon/domain/services/coupon_service_interface.dart';
 import 'package:syriapharmacy/features/shipping/controllers/shipping_controller.dart';
 import 'package:syriapharmacy/features/shipping/domain/services/shipping_service_interface.dart';
+import 'package:syriapharmacy/features/splash/domain/models/capabilities.dart';
 
 import 'app_screen_harness.dart';
 
@@ -111,7 +112,7 @@ class _SignedIn implements AuthServiceInterface {
   dynamic noSuchMethod(Invocation invocation) => null;
 }
 
-/// This shop does not have its customers say how an order is sent: where nothing was chosen, the first way there is counts, and it can
+/// A shop whose orders are made on one page does not have its customers say how one is sent: where nothing was chosen, the first way there is counts, and it can
 /// be changed in the basket.
 ///
 ///   flutter test test/the_first_way_of_delivery_is_taken_for_the_customer_test.dart
@@ -131,13 +132,17 @@ void main() {
     String sentBy = 'inhouse_shipping',
     String pricedBy = 'order_wise',
     bool isEmpty = false,
+    bool isOnOnePage = true,
   }) async {
     basket = _Basket();
     if (!isEmpty) basket.takesOne();
     cart = CartController(cartServiceInterface: basket);
     await ScreenHarness.open(tester,
         config: shopConfig(shippingMethod: sentBy, systemTaxIncludeStatus: 1)
-          ..inhouseSelectedShippingType = pricedBy,
+          ..inhouseSelectedShippingType = pricedBy
+          ..capabilities = Capabilities.fromConfig({
+            'features': {Capabilities.orderOnOnePage: isOnOnePage}
+          }),
         screen: const CartScreen(),
         providers: <SingleChildWidget>[
           ChangeNotifierProvider<CartController>.value(value: cart),
@@ -210,6 +215,15 @@ void main() {
     expect(ways.told, [(21, 'all_cart_group')]);
     expect(row(tester).isGiven, isFalse);
     expect(total(tester), 10);
+  });
+
+  testWidgets('it is left to the customer where orders have their pages',
+      (tester) async {
+    final ways = _Ways();
+    await open(tester, ways, isOnOnePage: false);
+
+    expect(ways.told, isEmpty);
+    expect(row(tester).isGiven, isFalse);
   });
 
   for (final (String sentBy, String pricedBy) in [
